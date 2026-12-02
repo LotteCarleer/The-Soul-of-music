@@ -5,6 +5,8 @@ import { CameraRig } from './core/CameraRig.js';
 import { startLoop } from './core/Loop.js';
 import { createEnvironment } from './world/Environment.js';
 import { Piano } from './world/Piano.js';
+import { VinylRing } from './world/VinylRing.js';
+import { SONGS } from './data/songs.js';
 
 const renderer = createRenderer();
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -34,6 +36,10 @@ const piano = new Piano();
 scene.add(piano.group);
 piano.load();
 
+const vinylRing = new VinylRing(SONGS, renderer.domElement);
+scene.add(vinylRing.group);
+vinylRing.load();
+
 // Bij het vergroten/verkleinen van het venster: camera-verhouding en canvasgrootte
 // aanpassen, anders wordt het beeld uitgerekt.
 window.addEventListener('resize', () => {
@@ -44,4 +50,5 @@ window.addEventListener('resize', () => {
 startLoop(renderer, scene, rig.camera, [
   (delta) => rig.update(delta),
   (_delta, elapsed) => piano.update(elapsed),
+  (delta) => vinylRing.update(delta),
 ]);
