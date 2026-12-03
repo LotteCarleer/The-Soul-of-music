@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const RADIUS = 2.4; // afstand van het midden (de piano) tot elke plaat, in meters
 const RECORD_SIZE = 0.7; // diameter van één plaat
-const HEIGHT = 0.2; // hoogte van het midden van de platen
+const HEIGHT = 1.7; // hoogte van het midden van de platen (zelfde als baseY in Piano.js)
 const HEIGHT_VARIATION = 0.15; // hoeveel een plaat maximaal hoger of lager mag staan
 const BASE_SPEED = 0.12; // trage draaisnelheid van de cirkel (radialen per seconde)
 const DRAG_SENSITIVITY = 0.006; // hoeveel radialen draaien per pixel slepen
