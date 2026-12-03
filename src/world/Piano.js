@@ -12,7 +12,10 @@ export class Piano {
     // Een lege "houder". De piano komt erin zodra het model geladen is,
     // zodat we hem meteen aan de scène kunnen toevoegen.
     this.group = new THREE.Group();
-    this.baseY = 0;
+    this.baseY = 1.7; // hoogte in het midden van het scherm (zelfde als HEIGHT in VinylRing.js)
+
+    // Schuin draaien. Rotaties zijn in radialen: -0.5 is ongeveer -30 graden.
+    this.group.rotation.y = -0.5;
   }
 
   async load(url = '/model/grand_piano.glb') {
@@ -57,6 +60,7 @@ export class Piano {
   }
 
   // Elke frame aanroepen met de tijd in seconden: zo deint de piano.
+  // Let op: verander hier geen rotation.y, anders is de schuine stand weg.
   update(time) {
     this.group.position.y = this.baseY + Math.sin(time * FLOAT_SPEED) * FLOAT_HEIGHT;
     // Een heel klein beetje kantelen maakt het zweven natuurlijker.

@@ -5,8 +5,8 @@ import { PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu';
 // - current: waar de camera nu is; schuift elke frame een stukje richting target
 export class CameraRig {
   constructor({
-    basePosition = new Vector3(0, 1.5, 6),
-    lookAt = new Vector3(0, 2, -4),
+    basePosition = new Vector3(0, 2.5, 7.5), // hoger (y) en verder weg van de piano (z)
+    lookAt = new Vector3(0, 1.3, -4), // iets naar beneden kijken, zodat de piano in het midden blijft
     amplitude = new Vector2(1.2, 0.6), // hoe ver de camera maximaal opzij/omhoog schuift
     smoothing = 2.5, // hoger = volgt sneller, lager = trager naijlen
   } = {}) {
