@@ -8,3 +8,6 @@ Use tsl in three.js
 
 ## Security guidelines
 Never commit secrets to the repository. This includes API keys, passwords, and any other sensitive information. Use environment variables or secure vaults to manage secrets.
+
+## Claude code messages
+- interview us while we are coding, and we will answer your questions in the code comments.
