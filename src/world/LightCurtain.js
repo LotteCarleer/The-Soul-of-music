@@ -71,14 +71,17 @@ export function createLightCurtain({
   const x = u.add(sway);
 
   // Zachte linker- en rechterrand
-  const edges = smoothstep(0.0, 0.35, x).mul(oneMinus(smoothstep(0.65, 1.0, x)));
+  const softEdges = smoothstep(0.0, 0.35, x).mul(oneMinus(smoothstep(0.65, 1.0, x)));
+  // Door het zwieren schuift het licht soms voorbij de rand van het vlak. Daarom doven
+  // we ook aan de echte rand (u) uit, anders zie je een harde snede.
+  const edges = softEdges.mul(smoothstep(0.0, 0.2, u)).mul(oneMinus(smoothstep(0.8, 1.0, u)));
 
   // Fijne verticale strepen, typisch voor noorderlicht
   const rays = sin(x.mul(38).add(slowTime.mul(0.8)).add(p)).mul(0.5).add(0.5);
   const streaks = mix(float(0.55), float(1.0), rays);
 
   // Onderaan zacht beginnen, naar boven toe uitdoven
-  const vertical = smoothstep(0.0, 0.15, v).mul(pow(oneMinus(v), 1.4));
+  const vertical = smoothstep(0.0, 0.35, v).mul(pow(oneMinus(v), 1.4));
 
   // Traag ademen in helderheid
   const pulse = sin(time.mul(0.5).add(p)).mul(0.2).add(0.8);
