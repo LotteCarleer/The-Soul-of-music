@@ -1,21 +1,23 @@
 import { Fog, Group } from 'three/webgpu';
-import { color, mix, smoothstep, screenUV } from 'three/tsl';
+import { color, mix, oneMinus, smoothstep, screenUV, vec2 } from 'three/tsl';
 import { createLightCurtain } from './LightCurtain.js';
+import { createLightRibbons } from './LightRibbons.js';
+import { createParticles } from './Particles.js';
 
 export const PALETTE = {
   midnight: '#090817',
-  deepPurple: '#160B45',
-  violet: '#3210A1',
-  indigo: '#3429D9',
-  pink: '#F05ACF',
+  shadow: '#180C31', // randen van het scherm
+  glow: '#462270', // gloed in het midden
+  violet: '#9A45FF',
+  indigo: '#7A50F5',
+  pink: '#FF5CC8',
 };
 
-// Gordijnen in drie lagen achter elkaar (vooraan, midden, achteraan).
+// Gordijnen in twee lagen achter elkaar (midden en achteraan).
+// VRAAG: Welke 2 gordijnen mogen weg?
+// ANTWOORD: De 2 voorste, want die waren het grootst en het felst.
 // Verre lagen zijn breder en vervagen meer, dat geeft diepte en parallax.
 const CURTAINS = [
-  // voorste laag
-  { x: -4.5, z: -1, width: 3, bottom: PALETTE.pink, top: PALETTE.violet, phase: 0.0 },
-  { x: 4.2, z: -1.5, width: 3, bottom: PALETTE.indigo, top: PALETTE.violet, phase: 2.1 },
   // middelste laag
   { x: -6.5, z: -5, width: 3.5, bottom: PALETTE.indigo, top: PALETTE.violet, phase: 4.3 },
   { x: -1.8, z: -5.5, width: 3.5, bottom: PALETTE.pink, top: PALETTE.indigo, phase: 1.2 },
@@ -28,17 +30,29 @@ const CURTAINS = [
   { x: 9, z: -11, width: 5, bottom: PALETTE.indigo, top: PALETTE.violet, phase: 6.1 },
 ];
 
-// Bouwt de droomruimte: achtergrond, fog en lichtgordijnen.
+// VRAAG: De ruimte is nu iets donkerder. Is dit genoeg, of mogen vooral de randen nog
+// donkerder? Pas `glow` (midden) en `shadow` (randen) hierboven aan.
+// ANTWOORD: Nog een beetje donkerder (ongeveer 20%).
+
+// VRAAG: De gordijnen zijn mee gedimd (van 1.6 naar 1.2). Goed zo, of moeten ze net
+// de felste blikvanger blijven? Hoger = feller.
+// ANTWOORD: Nog meer dimmen (van 1.2 naar 0.8).
+const CURTAIN_STRENGTH = 0.8;
+
+// Bouwt de droomruimte: achtergrond, fog, lichtgordijnen, lichtlinten en deeltjes.
 export function createEnvironment(scene) {
-  // Achtergrond als TSL-verloop: diep paars onderaan, middernachtzwart bovenaan.
-  // screenUV is de positie op het scherm (0..1); y loopt van boven (0) naar onder (1).
+  // Achtergrond als TSL-verloop: een paarse gloed in het midden, donkerder naar de randen.
+  // screenUV is de positie op het scherm (0..1). We meten hoe ver een pixel van het
+  // midden ligt; hoe verder, hoe minder gloed.
+  const fromCenter = screenUV.sub(vec2(0.5, 0.5)).length();
   scene.backgroundNode = mix(
-    color(PALETTE.midnight),
-    color(PALETTE.deepPurple),
-    smoothstep(0.25, 1.0, screenUV.y),
+    color(PALETTE.shadow),
+    color(PALETTE.glow),
+    oneMinus(smoothstep(0.0, 0.75, fromCenter)),
   );
 
-  // Zachte fog voor latere (niet-lichtgevende) objecten. De gordijnen doen hun eigen fog.
+  // Fog voor de piano en de platen. Bewust niet lichter gemaakt: de fogkleur
+  // verandert ook hoe de piano en de platen eruitzien.
   scene.fog = new Fog(PALETTE.midnight, 6, 22);
 
   const curtains = new Group();
@@ -48,12 +62,19 @@ export function createEnvironment(scene) {
       colorBottom: c.bottom,
       colorTop: c.top,
       phase: c.phase,
+      height: 18,
+      strength: CURTAIN_STRENGTH,
     });
-    curtain.position.set(c.x, 3.5, c.z);
+    curtain.position.set(c.x, 3, c.z);
     curtain.rotation.y = Math.sin(c.phase) * 0.25; // niet allemaal recht naar de camera
     curtains.add(curtain);
   }
   scene.add(curtains);
 
-  return { curtains };
+  // Deze bewegen volledig op de GPU en hebben dus geen update() in main.js nodig.
+  const ribbons = createLightRibbons();
+  const particles = createParticles();
+  scene.add(ribbons, particles);
+
+  return { curtains, ribbons, particles };
 }
