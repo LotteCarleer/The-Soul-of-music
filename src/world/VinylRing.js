@@ -7,6 +7,7 @@ const HEIGHT = 0.2; // hoogte van het midden van de platen
 const HEIGHT_VARIATION = 0.15; // hoeveel een plaat maximaal hoger of lager mag staan
 const BASE_SPEED = 0.12; // trage draaisnelheid van de cirkel (radialen per seconde)
 const DRAG_SENSITIVITY = 0.006; // hoeveel radialen draaien per pixel slepen
+const HIGHLIGHT_COLOR = 0xf05acf; // roze gloed bij hover
 const FRICTION = 1.5; // hoe snel het uitdraaien afremt (hoger = sneller terug naar BASE_SPEED)
 
 export class VinylRing {
@@ -18,6 +19,9 @@ export class VinylRing {
     // de platen erin draaien vanzelf mee.
     this.group = new THREE.Group();
     this.group.position.y = HEIGHT;
+
+    this.highlighted = null; // de plaat die nu gloeit
+    this.glowMaterials = new Map(); // gewoon materiaal → gloeiende kopie
 
     this.velocity = BASE_SPEED; // huidige draaisnelheid (rad/s)
     this.dragging = false;
@@ -134,6 +138,32 @@ export class VinylRing {
     };
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
+  }
+
+  // Laat één plaat roze gloeien (null = geen enkele).
+  setHighlight(plaat) {
+    if (plaat === this.highlighted) return;
+
+    this.highlighted?.children.forEach((mesh) => {
+      mesh.material = mesh.userData.baseMaterial;
+    });
+    plaat?.children.forEach((mesh) => {
+      mesh.userData.baseMaterial = mesh.material;
+      mesh.material = this.#glowMaterial(mesh.material);
+    });
+    this.highlighted = plaat;
+  }
+
+  // Alle platen delen hun materialen. Daarom gloeit een kopie (één per materiaal),
+  // anders zouden alle platen tegelijk oplichten.
+  #glowMaterial(material) {
+    if (!this.glowMaterials.has(material)) {
+      const glow = material.clone();
+      glow.emissive.set(HIGHLIGHT_COLOR);
+      glow.emissiveIntensity = 0.8;
+      this.glowMaterials.set(material, glow);
+    }
+    return this.glowMaterials.get(material);
   }
 
   update(delta) {

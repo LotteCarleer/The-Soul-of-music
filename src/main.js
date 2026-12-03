@@ -7,6 +7,10 @@ import { createEnvironment } from './world/Environment.js';
 import { Piano } from './world/Piano.js';
 import { VinylRing } from './world/VinylRing.js';
 import { SONGS } from './data/songs.js';
+import { MEMORIES } from './data/memories.js';
+import { Picker } from './interaction/Picker.js';
+import { Player } from './audio/Player.js';
+import { MemoryPopup } from './ui/MemoryPopup.js';
 
 const renderer = createRenderer();
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -40,6 +44,20 @@ const vinylRing = new VinylRing(SONGS, renderer.domElement);
 scene.add(vinylRing.group);
 vinylRing.load();
 
+// Klik op een plaat: het liedje speelt en de popup toont de herinneringen.
+const player = new Player();
+const popup = new MemoryPopup({ onClose: () => player.stop() });
+const picker = new Picker({
+  camera: rig.camera,
+  domElement: renderer.domElement,
+  vinylRing,
+  occluders: [piano.group],
+  onSelect: (song) => {
+    player.play(song);
+    popup.open(song, MEMORIES.filter((memory) => memory.songId === song.id));
+  },
+});
+
 // Bij het vergroten/verkleinen van het venster: camera-verhouding en canvasgrootte
 // aanpassen, anders wordt het beeld uitgerekt.
 window.addEventListener('resize', () => {
@@ -51,4 +69,5 @@ startLoop(renderer, scene, rig.camera, [
   (delta) => rig.update(delta),
   (_delta, elapsed) => piano.update(elapsed),
   (delta) => vinylRing.update(delta),
+  () => picker.update(),
 ]);
