@@ -3,9 +3,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createRenderer } from './core/Renderer.js';
 import { CameraRig } from './core/CameraRig.js';
 import { startLoop } from './core/Loop.js';
+import { createRenderPipeline } from './core/RenderPipeline.js';
 import { createEnvironment } from './world/Environment.js';
 import { Piano } from './world/Piano.js';
-import { VinylRing } from './world/VinylRing.js';
+import { NoteRing } from './world/NoteRing.js';
 import { SONGS } from './data/songs.js';
 import { MEMORIES } from './data/memories.js';
 import { Picker } from './interaction/Picker.js';
@@ -40,17 +41,17 @@ const piano = new Piano();
 scene.add(piano.group);
 piano.load();
 
-const vinylRing = new VinylRing(SONGS, renderer.domElement);
-scene.add(vinylRing.group);
-vinylRing.load();
+const noteRing = new NoteRing(SONGS, renderer.domElement, scene.environment);
+scene.add(noteRing.group);
+noteRing.load();
 
-// Klik op een plaat: het liedje speelt en de popup toont de herinneringen.
+// Klik op een noot: het liedje speelt en de popup toont de herinneringen.
 const player = new Player();
 const popup = new MemoryPopup({ onClose: () => player.stop() });
 const picker = new Picker({
   camera: rig.camera,
   domElement: renderer.domElement,
-  vinylRing,
+  noteRing,
   occluders: [piano.group],
   onSelect: (song) => {
     player.play(song);
@@ -65,9 +66,12 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-startLoop(renderer, scene, rig.camera, [
+// Scène tekenen met bloom: alleen de noten gloeien.
+const pipeline = createRenderPipeline(renderer, scene, rig.camera);
+
+startLoop(renderer, pipeline, [
   (delta) => rig.update(delta),
   (_delta, elapsed) => piano.update(elapsed),
-  (delta) => vinylRing.update(delta),
+  (delta) => noteRing.update(delta),
   () => picker.update(),
 ]);

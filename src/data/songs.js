@@ -1,4 +1,4 @@
-// De 14 liedjes, één per vinylplaat.
+// De 14 liedjes, één per muzieknoot.
 // `audio` is een pad in /public. De bestanden bestaan nog niet; dat komt in een later issue.
 export const SONGS = [
   { id: 'dancing-queen', title: 'Dancing Queen', artist: 'ABBA', year: 1976, genre: 'Disco', audio: '/audio/dancing-queen.mp3' },

@@ -2,16 +2,16 @@ import { Raycaster, Vector2 } from 'three/webgpu';
 
 const CLICK_TOLERANCE = 6; // meer pixels bewogen tussen indrukken en loslaten = slepen, geen klik
 
-// Zoekt uit welke plaat onder de muis (of vinger) zit.
+// Zoekt uit welke noot onder de muis (of vinger) zit.
 // Raycasting: we "schieten" een onzichtbare straal vanuit de camera door de
-// muispositie en kijken welke plaat die straal het eerst raakt.
-// - occluders: objecten die platen kunnen verbergen (de piano). Een plaat die
+// muispositie en kijken welke noot die straal het eerst raakt.
+// - occluders: objecten die noten kunnen verbergen (de piano). Een noot die
 //   erachter zit, kun je niet aanwijzen.
 export class Picker {
-  constructor({ camera, domElement, vinylRing, occluders = [], onSelect }) {
+  constructor({ camera, domElement, noteRing, occluders = [], onSelect }) {
     this.camera = camera;
     this.domElement = domElement;
-    this.vinylRing = vinylRing;
+    this.noteRing = noteRing;
     this.occluders = occluders;
     this.onSelect = onSelect;
 
@@ -44,8 +44,8 @@ export class Picker {
       if (!isClick) return;
 
       this.#setPointer(event);
-      const plaat = this.#pick();
-      if (plaat) this.onSelect(plaat.userData.song);
+      const noot = this.#pick();
+      if (noot) this.onSelect(noot.userData.song);
     });
 
     el.addEventListener('pointercancel', () => {
@@ -73,21 +73,25 @@ export class Picker {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     this.raycaster.far = Infinity;
 
-    const [hit] = this.raycaster.intersectObjects(this.vinylRing.group.children, true);
+    const [hit] = this.raycaster.intersectObjects(this.noteRing.group.children, true);
     if (!hit) return null;
 
-    // Zit er iets vóór de plaat? Verder dan de plaat hoeven we niet te zoeken.
+    // Zit er iets vóór de noot? Verder dan de noot hoeven we niet te zoeken.
     this.raycaster.far = hit.distance;
     if (this.raycaster.intersectObjects(this.occluders, true).length > 0) return null;
 
-    // De straal raakt een mesh; de plaat zelf is de Group daarboven.
-    return hit.object.parent;
+    // De straal raakt een mesh, niet de noot zelf. Een model kan uit meerdere
+    // delen bestaan, soms in groepjes in elkaar genest. Daarom klimmen we
+    // omhoog tot we het object vinden dat het liedje draagt (userData.song).
+    let object = hit.object;
+    while (object && !object.userData.song) object = object.parent;
+    return object;
   }
 
-  // Elke frame, want de platen draaien ook onder een stilstaande muis door.
+  // Elke frame, want de noten draaien ook onder een stilstaande muis door.
   update() {
     const hovered = this.inside && !this.press ? this.#pick() : null;
-    this.vinylRing.setHighlight(hovered);
+    this.noteRing.setHighlight(hovered);
     this.domElement.style.cursor = hovered ? 'pointer' : '';
   }
 }

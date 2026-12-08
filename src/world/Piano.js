@@ -12,7 +12,7 @@ export class Piano {
     // Een lege "houder". De piano komt erin zodra het model geladen is,
     // zodat we hem meteen aan de scène kunnen toevoegen.
     this.group = new THREE.Group();
-    this.baseY = 1.7; // hoogte in het midden van het scherm (zelfde als HEIGHT in VinylRing.js)
+    this.baseY = 1.7; // hoogte in het midden van het scherm (zelfde als HEIGHT in NoteRing.js)
 
     // Schuin draaien. Rotaties zijn in radialen: -0.5 is ongeveer -30 graden.
     this.group.rotation.y = -0.5;

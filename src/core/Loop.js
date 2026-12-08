@@ -1,8 +1,9 @@
 import { Timer } from 'three/webgpu';
 
-// De animatielus: roept elke frame alle update-functies aan en tekent daarna de scène.
+// De animatielus: roept elke frame alle update-functies aan en tekent daarna de scène
+// via de render pipeline (scène + bloom, zie RenderPipeline.js).
 // delta = seconden sinds de vorige frame, elapsed = seconden sinds de start.
-export function startLoop(renderer, scene, camera, updates = []) {
+export function startLoop(renderer, pipeline, updates = []) {
   const timer = new Timer();
 
   renderer.setAnimationLoop((timestamp) => {
@@ -11,6 +12,6 @@ export function startLoop(renderer, scene, camera, updates = []) {
     const elapsed = timer.getElapsed();
 
     for (const update of updates) update(delta, elapsed);
-    renderer.render(scene, camera);
+    pipeline.render();
   });
 }
