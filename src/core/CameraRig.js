@@ -9,8 +9,10 @@ export class CameraRig {
     lookAt = new Vector3(0, 1.3, -4), // iets naar beneden kijken, zodat de piano in het midden blijft
     amplitude = new Vector2(1.2, 0.6), // hoe ver de camera maximaal opzij/omhoog schuift
     smoothing = 2.5, // hoger = volgt sneller, lager = trager naijlen
+    fov = 60, // kijkhoek van de camera in graden (verticaal)
+    followMouse = true, // false = de camera staat vast en reageert niet op de muis
   } = {}) {
-    this.camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    this.camera = new PerspectiveCamera(fov, window.innerWidth / window.innerHeight, 0.1, 100);
     this.basePosition = basePosition;
     this.lookAtPoint = lookAt;
     this.amplitude = amplitude;
@@ -21,6 +23,8 @@ export class CameraRig {
 
     this.camera.position.copy(basePosition);
     this.camera.lookAt(lookAt);
+
+    if (!followMouse) return; // geen muis = target blijft (0, 0) = camera blijft in rust
 
     window.addEventListener('pointermove', (event) => {
       // Muispositie omzetten naar -1..1 (midden van het scherm = 0)

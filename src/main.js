@@ -1,10 +1,10 @@
-import { ACESFilmicToneMapping, PMREMGenerator, PointLight, Scene } from 'three/webgpu';
+import { ACESFilmicToneMapping, PMREMGenerator, PointLight, Scene, Vector3 } from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createRenderer } from './core/Renderer.js';
 import { CameraRig } from './core/CameraRig.js';
 import { startLoop } from './core/Loop.js';
 import { createEnvironment } from './world/Environment.js';
-import { Piano } from './world/Piano.js';
+import { RecordPlayer } from './world/RecordPlayer.js';
 import { VinylRing } from './world/VinylRing.js';
 import { SONGS } from './data/songs.js';
 import { MEMORIES } from './data/memories.js';
@@ -17,11 +17,18 @@ renderer.toneMapping = ACESFilmicToneMapping;
 await renderer.init(); // nodig voordat de PMREMGenerator de renderer kan gebruiken
 
 const scene = new Scene();
-const rig = new CameraRig();
+// Vaste camera: op (0, 0, 13), recht vooruit kijkend (naar -Z), kijkhoek 38 graden.
+// Hij beweegt niet, ook niet met de muis.
+const rig = new CameraRig({
+  basePosition: new Vector3(0, 0, 13),
+  lookAt: new Vector3(0, 0, 0),
+  fov: 38,
+  followMouse: false,
+});
 
 createEnvironment(scene);
 
-// Environment map: een onzichtbare "kamer" die de piano weerspiegelt.
+// Environment map: een onzichtbare "kamer" die de platenspeler weerspiegelt.
 // Zonder iets om te weerspiegelen ziet zwarte lak er dof uit.
 const pmrem = new PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -36,9 +43,12 @@ const pink = new PointLight(0xff4fa8, 40, 0, 2);
 pink.position.set(3, 2, -2);
 scene.add(pink);
 
-const piano = new Piano();
-scene.add(piano.group);
-piano.load();
+// De platenspeler links in beeld. fitToScreen rekent uit waar "links" is
+// voor deze camera en deze schermgrootte.
+const recordPlayer = new RecordPlayer();
+scene.add(recordPlayer.group, recordPlayer.light);
+recordPlayer.fitToScreen(rig.camera);
+recordPlayer.load();
 
 const vinylRing = new VinylRing(SONGS, renderer.domElement);
 scene.add(vinylRing.group);
@@ -51,7 +61,7 @@ const picker = new Picker({
   camera: rig.camera,
   domElement: renderer.domElement,
   vinylRing,
-  occluders: [piano.group],
+  occluders: [recordPlayer.group],
   onSelect: (song) => {
     player.play(song);
     popup.open(song, MEMORIES.filter((memory) => memory.songId === song.id));
@@ -63,11 +73,12 @@ const picker = new Picker({
 window.addEventListener('resize', () => {
   rig.resize();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  recordPlayer.fitToScreen(rig.camera); // ander scherm = andere plek voor "links"
 });
 
 startLoop(renderer, scene, rig.camera, [
   (delta) => rig.update(delta),
-  (_delta, elapsed) => piano.update(elapsed),
+  (delta, elapsed) => recordPlayer.update(delta, elapsed),
   (delta) => vinylRing.update(delta),
   () => picker.update(),
 ]);
