@@ -45,7 +45,7 @@ export class Picker {
 
       this.#setPointer(event);
       const sleeve = this.#pick();
-      if (sleeve) this.onSelect(sleeve.userData.song);
+      if (sleeve) this.onSelect(sleeve.userData.sleeve); // de RecordSleeve die bij deze groep hoort
     });
 
     el.addEventListener('pointercancel', () => {

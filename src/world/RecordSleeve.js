@@ -9,6 +9,14 @@ const MODEL_SCALE = 6.05;
 // De open kant van de hoes is rechts (de rug zit links), dus daar komt hij uit.
 const RECORD_OUT = 0.5;
 
+// Afmetingen in de eenheden van de hoes-groep.
+const SLEEVE_HALF = (0.314 / 2) * MODEL_SCALE; // halve breedte van de hoes
+const RECORD_SIZE = 0.301 * MODEL_SCALE; // diameter van de plaat
+
+// Waar de plaat staat (x) als hij half uitsteekt, en als hij helemaal uit de hoes is.
+const RECORD_HALF_OUT_X = SLEEVE_HALF + RECORD_SIZE / 2 - RECORD_OUT * RECORD_SIZE;
+const RECORD_FREE_X = SLEEVE_HALF + RECORD_SIZE / 2 + 0.05;
+
 // Hoeveel de hoezen en platen hun omgeving weerspiegelen (1 = normaal, 0 = niets).
 // Laag houden: anders worden ze wit als je er schuin naar kijkt (bij de hoge hoezen).
 const REFLECTION = 0.15;
@@ -21,6 +29,8 @@ const MIN_ROUGHNESS = 0.6; // hoger = matter = minder spiegelend
 // Elke nieuwe hoes is daarna een kopie (clone) van dat model. Dat is snel,
 // want er hoeft niets opnieuw van het internet te komen.
 export class RecordSleeve {
+  static MODEL_SCALE = MODEL_SCALE; // nodig voor wie een hoes of plaat op een andere grootte wil zetten
+
   static #models = null; // de geladen modellen, gedeeld door alle hoezen
   static #photos = new Map(); // al geladen foto's: url → texture
 
@@ -47,13 +57,9 @@ export class RecordSleeve {
 
     // 2. De plaat: ligt plat in het model, dus 90 graden kantelen zodat hij
     //    rechtop in de hoes staat. Dan naar rechts schuiven tot hij half uitsteekt.
-    const record = models.record.clone();
-    record.scale.setScalar(MODEL_SCALE);
-    record.rotation.x = Math.PI / 2;
-    const sleeveHalf = (0.314 / 2) * MODEL_SCALE; // halve breedte van de hoes
-    const recordSize = 0.301 * MODEL_SCALE; // diameter van de plaat
-    record.position.x = sleeveHalf + recordSize / 2 - RECORD_OUT * recordSize;
-    this.group.add(record);
+    //    De plaat kan later uit de hoes vliegen (naar de platenspeler) en terugkomen.
+    this.record = models.record.clone();
+    this.#putRecordInSleeve();
 
     // 3. Eigen materialen. Een clone van een model deelt zijn materialen met het
     //    origineel: kleur je er één, dan kleuren ze allemaal. Met material.clone()
@@ -65,6 +71,37 @@ export class RecordSleeve {
       // Het deel dat de voorkant is, herken je aan de naam van zijn materiaal.
       if (child.material.name === 'Hoes_Voorkant') this.front = child.material;
     });
+  }
+
+  // De plaat (terug) in de hoes zetten: rechtop, half uitstekend.
+  #putRecordInSleeve() {
+    this.record.scale.setScalar(MODEL_SCALE);
+    this.record.rotation.set(Math.PI / 2, 0, 0);
+    this.record.position.set(RECORD_HALF_OUT_X, 0, 0);
+    this.group.add(this.record);
+  }
+
+  // Een teruggevlogen plaat weer aan de hoes hangen, helemaal uit de hoes.
+  // Daarna kan slideRecord(1 → 0) hem de hoes in schuiven.
+  takeBackRecord() {
+    this.#putRecordInSleeve();
+    this.slideRecord(1);
+  }
+
+  // Plaat van half uitstekend (t = 0) naar helemaal uit de hoes (t = 1) schuiven.
+  slideRecord(t) {
+    this.record.position.x = RECORD_HALF_OUT_X + (RECORD_FREE_X - RECORD_HALF_OUT_X) * t;
+  }
+
+  // Een leeg punt in de hoes op de plek waar de plaat "helemaal uit de hoes" is.
+  // Een terugkerende plaat vliegt hiernaartoe en schuift dan de hoes in.
+  recordFreeSpot() {
+    const spot = new THREE.Object3D();
+    spot.rotation.x = Math.PI / 2;
+    spot.position.x = RECORD_FREE_X;
+    spot.scale.setScalar(MODEL_SCALE);
+    this.group.add(spot);
+    return spot;
   }
 
   // Minder weerspiegeling en minder glans, zodat de hoezen donker blijven.
