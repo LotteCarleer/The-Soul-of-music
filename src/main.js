@@ -5,7 +5,7 @@ import { CameraRig } from './core/CameraRig.js';
 import { startLoop } from './core/Loop.js';
 import { createEnvironment } from './world/Environment.js';
 import { RecordPlayer } from './world/RecordPlayer.js';
-import { VinylRing } from './world/VinylRing.js';
+import { SleeveColumn } from './world/SleeveColumn.js';
 import { SONGS } from './data/songs.js';
 import { MEMORIES } from './data/memories.js';
 import { Picker } from './interaction/Picker.js';
@@ -39,8 +39,10 @@ const purple = new PointLight(0x8b3dff, 40, 0, 2);
 purple.position.set(-3, 2.5, 2);
 scene.add(purple);
 
-const pink = new PointLight(0xff4fa8, 40, 0, 2);
-pink.position.set(3, 2, -2);
+// Lager gezet (y 2 → 1) en iets zachter (40 → 32), zodat de bovenste platenhoezen
+// minder fel zijn. Het midden en de onderkant blijven ongeveer even licht.
+const pink = new PointLight(0xff4fa8, 32, 0, 2);
+pink.position.set(3, 1, -2);
 scene.add(pink);
 
 // De platenspeler links in beeld. fitToScreen rekent uit waar "links" is
@@ -50,17 +52,19 @@ scene.add(recordPlayer.group, recordPlayer.light);
 recordPlayer.fitToScreen(rig.camera);
 recordPlayer.load();
 
-const vinylRing = new VinylRing(SONGS, renderer.domElement);
-scene.add(vinylRing.group);
-vinylRing.load();
+// Rechts: een rij platenhoezen die langzaam omhoog schuift.
+const sleeveColumn = new SleeveColumn(SONGS, renderer.domElement);
+scene.add(sleeveColumn.group);
+sleeveColumn.fitToScreen(rig.camera);
+sleeveColumn.load();
 
-// Klik op een plaat: het liedje speelt en de popup toont de herinneringen.
+// Klik op een hoes: het liedje speelt en de popup toont de herinneringen.
 const player = new Player();
 const popup = new MemoryPopup({ onClose: () => player.stop() });
 const picker = new Picker({
   camera: rig.camera,
   domElement: renderer.domElement,
-  vinylRing,
+  sleeveColumn,
   occluders: [recordPlayer.group],
   onSelect: (song) => {
     player.play(song);
@@ -74,11 +78,12 @@ window.addEventListener('resize', () => {
   rig.resize();
   renderer.setSize(window.innerWidth, window.innerHeight);
   recordPlayer.fitToScreen(rig.camera); // ander scherm = andere plek voor "links"
+  sleeveColumn.fitToScreen(rig.camera);
 });
 
 startLoop(renderer, scene, rig.camera, [
   (delta) => rig.update(delta),
   (delta, elapsed) => recordPlayer.update(delta, elapsed),
-  (delta) => vinylRing.update(delta),
+  (delta) => sleeveColumn.update(delta),
   () => picker.update(),
 ]);
