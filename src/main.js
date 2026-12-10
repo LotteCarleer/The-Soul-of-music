@@ -7,10 +7,9 @@ import { createEnvironment } from './world/Environment.js';
 import { RecordPlayer } from './world/RecordPlayer.js';
 import { SleeveColumn } from './world/SleeveColumn.js';
 import { SONGS } from './data/songs.js';
-import { MEMORIES } from './data/memories.js';
 import { Picker } from './interaction/Picker.js';
-import { Player } from './audio/Player.js';
-import { MemoryPopup } from './ui/MemoryPopup.js';
+import { RecordChanger } from './interaction/RecordChanger.js';
+import { Tweens } from './core/Tweens.js';
 
 const renderer = createRenderer();
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -58,18 +57,15 @@ scene.add(sleeveColumn.group);
 sleeveColumn.fitToScreen(rig.camera);
 sleeveColumn.load();
 
-// Klik op een hoes: het liedje speelt en de popup toont de herinneringen.
-const player = new Player();
-const popup = new MemoryPopup({ onClose: () => player.stop() });
+// Klik op een hoes: de plaat glijdt eruit en gaat op de platenspeler.
+const tweens = new Tweens();
+const recordChanger = new RecordChanger({ scene, tweens, recordPlayer, sleeveColumn });
 const picker = new Picker({
   camera: rig.camera,
   domElement: renderer.domElement,
   sleeveColumn,
   occluders: [recordPlayer.group],
-  onSelect: (song) => {
-    player.play(song);
-    popup.open(song, MEMORIES.filter((memory) => memory.songId === song.id));
-  },
+  onSelect: (sleeve) => recordChanger.select(sleeve),
 });
 
 // Bij het vergroten/verkleinen van het venster: camera-verhouding en canvasgrootte
@@ -86,4 +82,5 @@ startLoop(renderer, scene, rig.camera, [
   (delta, elapsed) => recordPlayer.update(delta, elapsed),
   (delta) => sleeveColumn.update(delta),
   () => picker.update(),
+  (delta) => tweens.update(delta),
 ]);
