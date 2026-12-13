@@ -6,6 +6,7 @@ import { startLoop } from './core/Loop.js';
 import { createEnvironment } from './world/Environment.js';
 import { RecordPlayer } from './world/RecordPlayer.js';
 import { SleeveColumn } from './world/SleeveColumn.js';
+import { CoverFlow } from './world/CoverFlow.js';
 import { SONGS } from './data/songs.js';
 import { Picker } from './interaction/Picker.js';
 import { RecordChanger } from './interaction/RecordChanger.js';
@@ -57,15 +58,49 @@ scene.add(sleeveColumn.group);
 sleeveColumn.fitToScreen(rig.camera);
 sleeveColumn.load();
 
+// De cover flow: na de eerste keuze staan de hoezen links en rechts van de speler.
+const coverFlow = new CoverFlow({
+  domElement: renderer.domElement,
+  onSelect: (sleeve) => recordChanger.request(sleeve), // na wiel of slepen: vastgeklikt op deze hoes
+});
+scene.add(coverFlow.group);
+coverFlow.fitToScreen(rig.camera, recordPlayer);
+
 // Klik op een hoes: de plaat glijdt eruit en gaat op de platenspeler.
 const tweens = new Tweens();
-const recordChanger = new RecordChanger({ scene, tweens, recordPlayer, sleeveColumn });
+const recordChanger = new RecordChanger({ scene, tweens, recordPlayer, coverFlow });
 const picker = new Picker({
   camera: rig.camera,
   domElement: renderer.domElement,
-  sleeveColumn,
+  shelves: [sleeveColumn, coverFlow],
   occluders: [recordPlayer.group],
-  onSelect: (sleeve) => recordChanger.select(sleeve),
+  onSelect: choose,
+});
+
+// Klik op een hoes: in de rij rechts start de cover flow, in de cover flow bladeren we ernaartoe.
+function choose(sleeve) {
+  if (coverFlow.active) recordChanger.request(coverFlow.goTo(sleeve));
+  else chooseFromColumn(sleeve);
+}
+
+// De eerste keuze (klik in de rij rechts): de cover flow start.
+function chooseFromColumn(sleeve) {
+  if (coverFlow.active || !recordPlayer.recordSpot) return; // al gestart, of speler nog niet geladen
+  recordPlayer.moveToCenter(tweens); // de speler schuift naar het midden...
+  coverFlow.start(sleeveColumn.handOver(), sleeve); // ...en de hoezen vliegen eromheen
+  recordChanger.request(sleeve);
+}
+
+// Bladeren in de cover flow: -1 = vorige, 1 = volgende. De plaat wisselt mee.
+// Later kan een Vue-knop gewoon browse(1) of browse(-1) aanroepen.
+function browse(direction) {
+  if (!coverFlow.active) return;
+  recordChanger.request(coverFlow.step(direction));
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowRight') browse(1);
+  if (event.key === 'ArrowLeft') browse(-1);
 });
 
 // Bij het vergroten/verkleinen van het venster: camera-verhouding en canvasgrootte
@@ -75,12 +110,14 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   recordPlayer.fitToScreen(rig.camera); // ander scherm = andere plek voor "links"
   sleeveColumn.fitToScreen(rig.camera);
+  coverFlow.fitToScreen(rig.camera, recordPlayer);
 });
 
 startLoop(renderer, scene, rig.camera, [
   (delta) => rig.update(delta),
   (delta, elapsed) => recordPlayer.update(delta, elapsed),
   (delta) => sleeveColumn.update(delta),
+  (delta) => coverFlow.update(delta),
   () => picker.update(),
   (delta) => tweens.update(delta),
 ]);

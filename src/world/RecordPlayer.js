@@ -20,6 +20,8 @@ const SWAY_SPEED = 0.25;
 const PLATTER_SPEED = 3.49; // radialen per seconde = 33⅓ toeren per minuut
 const ARM_REST = 1.571; // toonarm in rust (1.05 = begin van de plaat, 0.72 = einde)
 const ARM_PLAY = 1.05; // toonarm boven het begin van de plaat
+const ARM_END = 0.72; // toonarm aan het einde van de plaat
+const SIDE_DURATION = 240; // seconden om van het begin naar het einde van de plaat te schuiven
 const ARM_LIFT = -0.1; // hoe ver de arm omhoog gaat (radialen, negatief = omhoog)
 const LID_OPEN = -1.68; // deksel open
 
@@ -42,6 +44,14 @@ export class RecordPlayer {
     // Een zacht lila licht, schuin boven en vóór de platenspeler.
     // Het staat los van de houder, zodat het niet mee-schaalt; fitToScreen zet het op zijn plek.
     this.light = new THREE.PointLight(0xd9b8ff, 30, 0, 2);
+
+    this.leftPosition = new THREE.Vector3(); // fitToScreen vult deze twee in
+    this.centerPosition = new THREE.Vector3();
+    this.centered = 0; // 0 = links, 1 = in het midden
+    this.leftSize = 1; // grootte links en in het midden
+    this.centerSize = 1;
+    this.size = 1; // grootte nu (ertussen tijdens het schuiven)
+    this.playing = false; // ligt de naald op de plaat?
 
     this.record = null; // de plaat die nu op de speler ligt
     this.recordSpeed = 0; // hoe snel die plaat nu draait (radialen per seconde)
@@ -114,19 +124,42 @@ export class RecordPlayer {
     const visH = 2 * distance * Math.tan(halfFov);
     const visW = visH * camera.aspect;
 
+    // Twee plekken: links (het begin) en in het midden (tijdens de cover flow).
+    // this.centered zegt waar hij nu staat: 0 = links, 1 = midden, ertussen = onderweg.
     let s;
     if (camera.aspect >= 0.9) {
       // Liggend scherm: zo groot mogelijk, maar het moet passen in hoogte én breedte.
       s = Math.min(visH / 5.9, visW / 8.6);
-      this.group.position.set(-0.17 * visW, -1.15 * s, 0); // -1.15: hoe lager dit getal, hoe lager hij staat
+      this.leftPosition.set(-0.17 * visW, -1.15 * s, 0); // -1.15: hoe lager dit getal, hoe lager hij staat
+      // In het midden iets kleiner, zodat er links en rechts meer hoezen naast passen.
+      this.centerSize = Math.min(visH / 6.4, visW / 12);
+      this.centerPosition.set(0, -1.25 * this.centerSize, 0);
     } else {
       // Staand scherm (telefoon): kleiner en hoger in beeld.
       s = Math.min(visW / 5, visH / 11);
-      this.group.position.set(-0.1 * visW, 0.14 * visH, 0);
+      this.leftPosition.set(-0.1 * visW, 0.14 * visH, 0);
+      this.centerSize = s;
+      this.centerPosition.set(0, 0.14 * visH, 0);
     }
-    this.group.scale.setScalar(s * UNITS_PER_METER);
+    this.leftSize = s;
+    this.#applyPosition();
+  }
 
-    // Het licht meeverhuizen: boven en vóór de platenspeler, op een afstand die meegroeit.
+  // Zacht van links naar het midden schuiven (de cover flow start).
+  moveToCenter(tweens, duration = 1.6) {
+    const from = this.centered;
+    return tweens.tween(duration, (t) => {
+      this.centered = from + (1 - from) * t;
+      this.#applyPosition();
+    });
+  }
+
+  // Plek en grootte tussen links en midden, volgens this.centered. Het licht verhuist mee.
+  #applyPosition() {
+    this.group.position.lerpVectors(this.leftPosition, this.centerPosition, this.centered);
+    const s = (this.size = this.leftSize + (this.centerSize - this.leftSize) * this.centered);
+    this.group.scale.setScalar(s * UNITS_PER_METER);
+    // Het licht: boven en vóór de platenspeler, op een afstand die meegroeit.
     this.light.position.copy(this.group.position).add(new THREE.Vector3(0.5 * s, 2 * s, 2.5 * s));
   }
 
@@ -141,10 +174,12 @@ export class RecordPlayer {
     await this.#moveArm(tweens, 0.5, { lift: this.armDown + ARM_LIFT });
     await this.#moveArm(tweens, 1.4, { swing: ARM_PLAY });
     await this.#moveArm(tweens, 0.9, { lift: this.armDown });
+    this.playing = true; // vanaf nu schuift de arm traag naar het einde van de plaat (zie update)
   }
 
   // Arm terug naar de steun: omhoog, opzij, neerleggen.
   async parkArm(tweens) {
+    this.playing = false;
     await this.#moveArm(tweens, 0.4, { lift: this.armDown + ARM_LIFT });
     await this.#moveArm(tweens, 1.0, { swing: ARM_REST });
     await this.#moveArm(tweens, 0.4, { lift: this.armDown });
@@ -168,6 +203,14 @@ export class RecordPlayer {
       this.recordSpeed += (PLATTER_SPEED - this.recordSpeed) * (1 - Math.exp(-delta / SPIN_UP_TIME));
       this.record.rotation.y += this.recordSpeed * delta;
     }
-    this.group.rotation.y = SWAY ? TURN_Y + Math.sin(elapsed * SWAY_SPEED) * SWAY_AMOUNT : TURN_Y;
+    if (this.playing) {
+      // De naald volgt de groef: in SIDE_DURATION seconden van het begin naar het einde.
+      const step = ((ARM_PLAY - ARM_END) / SIDE_DURATION) * delta;
+      this.arm.rotation.y = Math.max(ARM_END, this.arm.rotation.y - step);
+    }
+
+    // Links staat hij 7 graden opzij gedraaid, in het midden recht (centered = 1).
+    const turn = TURN_Y * (1 - this.centered);
+    this.group.rotation.y = SWAY ? turn + Math.sin(elapsed * SWAY_SPEED) * SWAY_AMOUNT : turn;
   }
 }
