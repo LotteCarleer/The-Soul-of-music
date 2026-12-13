@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { RecordSleeve } from './RecordSleeve.js';
+import { memoriesForSong } from '../data/memories.js';
+import { easeInOut } from '../core/Tweens.js';
 
 const COUNT = 9; // aantal hoezen
 const SPACING = 2.35; // afstand tussen twee hoezen (SP)
@@ -10,10 +12,10 @@ const DAMPING = 0.04; // na 1 seconde is nog 4% van de extra snelheid over
 const WHEEL_SENSITIVITY = 0.006;
 const KEY_PUSH = 3; // extra snelheid per pijltjestoets
 const HOVER_SPEED = 8; // hoe snel een hoes naar voren komt als de muis erop staat
+const CLOSE_TIME = 0.8; // seconden waarin de andere hoezen wegkrimpen na een keuze
 
 // Voorlopige kleur per hoes. Verander een kleur hier en de hoes verandert mee.
 const COVER_COLORS = [0x8b3dff, 0xff4fa8, 0x5b2a9e, 0xf05acf, 0x3d1f73, 0xc77dff, 0xff7eb6, 0x6a4cff, 0xb23a8a];
-const TEST_PHOTO = '/images/image.jpg'; // testfoto voor de eerste hoes
 
 // Wil de gebruiker minder beweging (instelling van het besturingssysteem)?
 // Dan schuift de rij niet vanzelf; scrollen en slepen werken nog wel.
@@ -21,7 +23,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Een verticale rij platenhoezen rechts in beeld, die langzaam omhoog schuift.
 // Een hoes die bovenaan verdwijnt, stroomt onderaan weer in.
-// Kies je een hoes, dan geeft de rij al zijn hoezen door aan de cover flow (handOver).
+// Eén hoes per nummer. Kies je een hoes, dan neemt de cover flow die hoes over
+// en krimpen de hoezen van de andere nummers weg (close).
 export class SleeveColumn {
   constructor(songs, domElement) {
     this.songs = songs.slice(0, COUNT);
@@ -34,6 +37,7 @@ export class SleeveColumn {
     this.offset = 0; // hoe ver de rij al geschoven is
     this.velocity = 0; // extra snelheid door scrollen, slepen of toetsen
     this.visibleHeight = 0; // wordt ingevuld door fitToScreen
+    this.closing = null; // 0 → 1 tijdens het wegkrimpen (null = gewoon zichtbaar)
 
     this.#addInputEvents();
   }
@@ -41,32 +45,34 @@ export class SleeveColumn {
   async load() {
     this.models = await RecordSleeve.loadModels();
 
+    // Per nummer één hoes: die van de eerste herinnering.
     this.songs.forEach((song, i) => {
-      const sleeve = this.#createSleeve(song, i);
+      const sleeve = this.createSleeve(song, memoriesForSong(song.id)[0], i);
       this.sleeves.push(sleeve);
       this.group.add(sleeve.group);
     });
-
-    // Test: de eerste hoes krijgt een foto in plaats van een kleur.
-    this.sleeves[0]?.setPhoto(TEST_PHOTO);
     return this;
   }
 
-  #createSleeve(song, i) {
-    const sleeve = new RecordSleeve(this.models).setColor(COVER_COLORS[i % COVER_COLORS.length]);
+  // Een hoes voor één herinnering van een nummer. Met foto als die er is, anders een kleur.
+  // Ook de cover flow maakt hiermee de andere versies van een nummer (dus pas na load()).
+  createSleeve(song, memory, colorIndex) {
+    const sleeve = new RecordSleeve(this.models).setColor(COVER_COLORS[colorIndex % COVER_COLORS.length]);
+    if (memory.photo) sleeve.setPhoto(memory.photo);
     sleeve.group.userData.song = song; // zo weet de Picker welk liedje bij deze hoes hoort
+    sleeve.group.userData.memory = memory; // welke herinnering
     sleeve.group.userData.sleeve = sleeve; // en welke hoes het is
     sleeve.group.userData.hover = 0; // 0 = gewoon, 1 = muis erop
     return sleeve;
   }
 
-  // Alle hoezen afgeven (aan de cover flow). De rij is daarna leeg.
-  handOver() {
-    const sleeves = this.sleeves;
-    sleeves.forEach(({ group }) => { group.userData.hover = 0; });
-    this.sleeves = [];
+  // Er is een hoes gekozen: die gaat uit de rij (de cover flow neemt hem over),
+  // de hoezen van de andere nummers krimpen weg.
+  close(chosen) {
+    this.sleeves = this.sleeves.filter((sleeve) => sleeve !== chosen);
+    chosen.group.userData.hover = 0;
     this.hovered = null;
-    return sleeves;
+    this.closing = 0;
   }
 
   // Plek en grootte van de kolom voor deze camera en schermgrootte.
@@ -130,6 +136,10 @@ export class SleeveColumn {
     this.offset += (autoSpeed + this.velocity) * delta;
     this.velocity *= Math.pow(DAMPING, delta);
 
+    // Na een keuze: alles zacht kleiner maken (shrink van 1 naar 0).
+    if (this.closing !== null) this.closing = Math.min(1, this.closing + delta / CLOSE_TIME);
+    const shrink = this.closing === null ? 1 : 1 - easeInOut(this.closing);
+
     this.sleeves.forEach(({ group }, i) => {
       // Hoogte van deze hoes. De % (modulo) laat de waarde "rondlopen" binnen 0..TOTAL:
       // wie er bovenaan uitschuift, komt onderaan terug. (+ TOTAL) % TOTAL zorgt dat
@@ -142,7 +152,13 @@ export class SleeveColumn {
 
       group.position.set(-hover * 0.3, y, hover * 0.6); // iets naar links en naar voren
       group.rotation.set(0, -0.3 + hover * 0.2, 0); // en iets meer naar je toe gedraaid
-      group.scale.setScalar(1 + hover * 0.12); // en 12% groter
+      group.scale.setScalar((1 + hover * 0.12) * shrink); // en 12% groter
     });
+
+    // Helemaal weggekrompen? Dan halen we de hoezen uit de scène.
+    if (this.closing === 1) {
+      this.sleeves.forEach(({ group }) => group.removeFromParent());
+      this.sleeves = [];
+    }
   }
 }
