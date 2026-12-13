@@ -5,13 +5,15 @@ const CLICK_TOLERANCE = 6; // meer pixels bewogen tussen indrukken en loslaten =
 // Zoekt uit welke platenhoes onder de muis (of vinger) zit.
 // Raycasting: we "schieten" een onzichtbare straal vanuit de camera door de
 // muispositie en kijken welke hoes die straal het eerst raakt.
+// - shelves: waar hoezen staan (de rij rechts en de cover flow). Elk heeft een
+//   `group` met de hoezen erin en een `hovered` die de Picker invult.
 // - occluders: objecten die hoezen kunnen verbergen (de platenspeler). Een hoes die
 //   erachter zit, kun je niet aanwijzen.
 export class Picker {
-  constructor({ camera, domElement, sleeveColumn, occluders = [], onSelect }) {
+  constructor({ camera, domElement, shelves, occluders = [], onSelect }) {
     this.camera = camera;
     this.domElement = domElement;
-    this.sleeveColumn = sleeveColumn;
+    this.shelves = shelves;
     this.occluders = occluders;
     this.onSelect = onSelect;
 
@@ -73,7 +75,8 @@ export class Picker {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     this.raycaster.far = Infinity;
 
-    const [hit] = this.raycaster.intersectObjects(this.sleeveColumn.group.children, true);
+    const groups = this.shelves.flatMap((shelf) => shelf.group.children);
+    const [hit] = this.raycaster.intersectObjects(groups, true);
     if (!hit) return null;
 
     // Zit er iets vóór de hoes? Verder dan de hoes hoeven we niet te zoeken.
@@ -90,7 +93,7 @@ export class Picker {
   // Elke frame, want de hoezen schuiven ook onder een stilstaande muis door.
   update() {
     const hovered = this.inside && !this.press ? this.#pick() : null;
-    this.sleeveColumn.hovered = hovered;
+    for (const shelf of this.shelves) shelf.hovered = hovered?.parent === shelf.group ? hovered : null;
     this.domElement.style.cursor = hovered ? 'pointer' : '';
   }
 }
