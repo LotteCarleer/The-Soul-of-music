@@ -8,6 +8,7 @@ import { RecordPlayer } from './world/RecordPlayer.js';
 import { SleeveColumn } from './world/SleeveColumn.js';
 import { CoverFlow } from './world/CoverFlow.js';
 import { SONGS } from './data/songs.js';
+import { memoriesForSong } from './data/memories.js';
 import { Picker } from './interaction/Picker.js';
 import { RecordChanger } from './interaction/RecordChanger.js';
 import { Tweens } from './core/Tweens.js';
@@ -58,7 +59,7 @@ scene.add(sleeveColumn.group);
 sleeveColumn.fitToScreen(rig.camera);
 sleeveColumn.load();
 
-// De cover flow: na de eerste keuze staan de hoezen links en rechts van de speler.
+// De cover flow: na de eerste keuze staan de andere hoezen van dat nummer links en rechts van de speler.
 const coverFlow = new CoverFlow({
   domElement: renderer.domElement,
   onSelect: (sleeve) => recordChanger.request(sleeve), // na wiel of slepen: vastgeklikt op deze hoes
@@ -79,16 +80,33 @@ const picker = new Picker({
 
 // Klik op een hoes: in de rij rechts start de cover flow, in de cover flow bladeren we ernaartoe.
 function choose(sleeve) {
-  if (coverFlow.active) recordChanger.request(coverFlow.goTo(sleeve));
-  else chooseFromColumn(sleeve);
+  if (!coverFlow.active) chooseFromColumn(sleeve);
+  else if (coverFlow.sleeves.includes(sleeve)) recordChanger.request(coverFlow.goTo(sleeve));
+  // (een wegkrimpende hoes uit de rij rechts aanklikken doet niets)
 }
 
 // De eerste keuze (klik in de rij rechts): de cover flow start.
+// De aangeklikte hoes gaat in het deksel. Rond de speler komen alleen de ANDERE
+// hoezen van hetzelfde nummer; de hoezen van de andere nummers krimpen weg.
 function chooseFromColumn(sleeve) {
   if (coverFlow.active || !recordPlayer.recordSpot) return; // al gestart, of speler nog niet geladen
+  const { song, memory } = sleeve.group.userData;
+  sleeveColumn.close(sleeve);
+
+  // De andere versies van dit nummer. Ze groeien uit de aangeklikte hoes
+  // (daar beginnen ze, piepklein) en vliegen dan naar hun plaats in de cover flow.
+  const others = memoriesForSong(song.id)
+    .filter((other) => other.id !== memory.id)
+    .map((other, i) => {
+      const version = sleeveColumn.createSleeve(song, other, i + 1);
+      sleeve.group.matrixWorld.decompose(version.group.position, version.group.quaternion, version.group.scale);
+      version.group.scale.setScalar(0);
+      return version;
+    });
+
   recordPlayer.moveToCenter(tweens); // de speler schuift naar het midden...
-  coverFlow.start(sleeveColumn.handOver(), sleeve); // ...en de hoezen vliegen eromheen
-  recordChanger.request(sleeve);
+  coverFlow.start([sleeve, ...others], sleeve); // ...de versies vliegen eromheen...
+  recordChanger.request(sleeve); // ...en de aangeklikte hoes gaat meteen naar het deksel
 }
 
 // Bladeren in de cover flow: -1 = vorige, 1 = volgende. De plaat wisselt mee.
