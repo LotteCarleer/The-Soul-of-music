@@ -12,6 +12,7 @@ import { memoriesForSong } from './data/memories.js';
 import { Picker } from './interaction/Picker.js';
 import { RecordChanger } from './interaction/RecordChanger.js';
 import { Tweens } from './core/Tweens.js';
+import { send } from './bridge.js';
 
 const renderer = createRenderer();
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -51,13 +52,13 @@ scene.add(pink);
 const recordPlayer = new RecordPlayer();
 scene.add(recordPlayer.group, recordPlayer.light);
 recordPlayer.fitToScreen(rig.camera);
-recordPlayer.load();
+const recordPlayerLoaded = recordPlayer.load();
 
 // Rechts: een rij platenhoezen die langzaam omhoog schuift.
 const sleeveColumn = new SleeveColumn(SONGS, renderer.domElement);
 scene.add(sleeveColumn.group);
 sleeveColumn.fitToScreen(rig.camera);
-sleeveColumn.load();
+const sleeveColumnLoaded = sleeveColumn.load();
 
 // De cover flow: na de eerste keuze staan de andere hoezen van dat nummer links en rechts van de speler.
 const coverFlow = new CoverFlow({
@@ -139,3 +140,19 @@ startLoop(renderer, scene, rig.camera, [
   () => picker.update(),
   (delta) => tweens.update(delta),
 ]);
+
+// Laat de Vue-app weten dat de 3D-wereld klaar is, of dat het laden mislukt is.
+try {
+  await Promise.all([recordPlayerLoaded, sleeveColumnLoaded]);
+  // Twee frames wachten: dan zijn de modellen zeker één keer getekend.
+  await nextFrame();
+  await nextFrame();
+  send('scene:ready');
+} catch (error) {
+  console.error('De 3D-wereld kon niet laden:', error);
+  send('scene:error', { message: 'De 3D-modellen konden niet laden.' });
+}
+
+function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(resolve));
+}
